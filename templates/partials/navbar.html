@@ -1,0 +1,74 @@
+{% set is_chat = active_nav == 'chat' %}
+<header id="main-nav" class="sticky top-0 z-40 w-full flex-shrink-0" aria-label="Primary navigation">
+    <div class="nav-surface">
+        <div class="mx-auto max-w-[1360px] px-gutter-md lg:px-page-margin">
+            <div class="relative flex h-16 items-center justify-between gap-gutter-sm">
+
+                <!-- Left: mobile settings + brand -->
+                <div class="flex min-w-0 items-center gap-gutter-sm">
+                    {% if is_chat %}
+                    <button id="mobile-settings-btn" type="button" class="nav-icon-btn lg:hidden" title="Model parameters" aria-label="Open model parameters">
+                        <span class="material-symbols-outlined text-title-lg">tune</span>
+                    </button>
+                    {% endif %}
+
+                    <a href="/" class="group flex min-w-0 items-center gap-gutter-sm" aria-label="VaultRAG home">
+                        <span class="brand-mark">
+                            <span class="brand-mark-glow" aria-hidden="true"></span>
+                            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">deployed_code</span>
+                        </span>
+                        <span class="hidden sm:flex flex-col leading-none min-w-0">
+                            <span class="font-headline text-title-md text-light-on-surface truncate">VaultRAG</span>
+                            <span class="mt-1 font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant">Vector Workspace</span>
+                        </span>
+                    </a>
+                </div>
+
+                <!-- Center: animated segmented navigation -->
+                <div class="md:absolute md:left-1/2 md:-translate-x-1/2">
+                    <div id="nav-switch" class="nav-switch relative flex items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface-container-low p-1">
+                        <span id="nav-glider" class="nav-glider" aria-hidden="true"></span>
+
+                        <a href="/" id="nav-upload" class="nav-item {% if not is_chat %}active{% endif %}" title="Knowledge Base (Alt+1)" aria-label="Knowledge Base">
+                            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">database</span>
+                            <span class="hidden sm:inline">Knowledge Base</span>
+                        </a>
+
+                        <a href="/chat" id="nav-chat" class="nav-item {% if is_chat %}active{% endif %}" title="Chat (Alt+2)" aria-label="Chat">
+                            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">chat_bubble</span>
+                            <span class="hidden sm:inline">Chat</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Right: global status + page actions -->
+                <div class="flex items-center gap-gutter-sm">
+                    <span id="nav-status-badge" class="hidden md:inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-md" role="status" title="Knowledge index status">
+                        <span class="relative flex h-2 w-2">
+                            <span id="nav-status-ping" class="hidden absolute inline-flex h-full w-full rounded-full bg-success opacity-60"></span>
+                            <span id="nav-status-dot" class="relative inline-flex h-2 w-2 rounded-full bg-light-outline"></span>
+                        </span>
+                        <span id="nav-status-text">Checking...</span>
+                    </span>
+
+                    {% if is_chat %}
+                    <button id="open-vectors-popup-btn" type="button" class="nav-action-btn group" title="Inspect top retrieved vectors" aria-label="Inspect top vectors">
+                        <span class="material-symbols-outlined text-title-lg text-light-primary group-hover:scale-110 transition-transform duration-200" aria-hidden="true">hub</span>
+                        <span class="hidden sm:inline">Top Vectors</span>
+                        <span id="vectors-badge-count" class="nav-count">0</span>
+                    </button>
+
+                    <button id="reset-chat-btn" type="button" class="nav-icon-btn nav-danger-btn" title="Clear chat history" aria-label="Clear chat history">
+                        <span class="material-symbols-outlined text-title-lg">restart_alt</span>
+                    </button>
+                    {% else %}
+                    <button id="nav-upload-btn" type="button" class="nav-primary-btn" title="Upload PDF files" aria-label="Upload PDF files">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_upload</span>
+                        <span class="hidden sm:inline">Upload</span>
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
