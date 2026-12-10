@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from contextlib import asynccontextmanager
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from prepare_data import DataPreparation
+from data_pipeline.prepare_data import DataPreparation
 from api.v1.router import api_router
 
 # Windows consoles default to cp1252, which crashes on model output containing
@@ -43,6 +43,10 @@ async def upload(request: Request):
 @app.get("/chat")
 async def chat(request: Request):
     return templates.TemplateResponse("chat.html", {"request": request})
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
 
 
 if __name__ == '__main__':
