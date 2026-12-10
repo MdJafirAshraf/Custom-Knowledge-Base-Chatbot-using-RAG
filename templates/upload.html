@@ -3,204 +3,339 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Local RAG - PDF Chat</title>
-    <link rel="stylesheet" href="/static/style.css">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <title>VaultRAG — Upload Dashboard</title>
+    {% include "partials/theme.html" %}
+    <link rel="stylesheet" href="/static/style.css?v=7">
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
+<body class="bg-light-surface text-light-on-surface font-body antialiased min-h-screen flex flex-col">
 
-    <!-- Header -->
-    <!-- Navigation Header -->
-    <nav class="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b border-slate-200 transition-all duration-300" id="main-nav">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                
-                <!-- Left: Brand / Logo -->
-                <div class="flex-shrink-0 flex items-center gap-3 cursor-default">
-                    <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-2 px-3 rounded-lg shadow-lg shadow-blue-500/30 transform hover:scale-105 transition-transform duration-200">
-                        <i class="fa-solid fa-layer-group text-lg"></i>
-                    </div>
+    <!-- Shared application top bar -->
+    {% set active_nav = 'upload' %}
+    {% include "partials/navbar.html" %}
+
+    <!-- Main Workspace -->
+    <main class="flex-1 w-full max-w-[1360px] mx-auto px-gutter-md lg:px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+        <!-- KPI Summary Strip -->
+        <section aria-label="Corpus metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            <!-- KPI 1: Documents -->
+            <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Documents</span>
+                    <span class="w-8 h-8 rounded bg-light-surface-container-low text-light-primary flex items-center justify-center">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">picture_as_pdf</span>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-gutter-sm">
+                    <span id="metric-pdf-count" class="font-headline text-headline-lg text-light-on-surface tabular-nums">0</span>
+                    <span id="metric-sync-badge" class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-md">Checking</span>
+                </div>
+                <p id="metric-trained-files" class="font-body text-body-sm text-light-on-surface-variant">0 files in active index</p>
+            </article>
+
+            <!-- KPI 2: Vectors Indexed -->
+            <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Vectors Indexed</span>
+                    <span class="w-8 h-8 rounded bg-success-container text-on-success-container flex items-center justify-center">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">hub</span>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-gutter-sm">
+                    <span id="info-vectors" class="font-headline text-headline-lg text-light-on-surface tabular-nums">0</span>
+                    <span id="metric-avg-vectors" class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm tabular-nums">~0 / doc</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">FAISS dense vector chunks</p>
+            </article>
+
+            <!-- KPI 3: Corpus Volume -->
+            <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Corpus Volume</span>
+                    <span class="w-8 h-8 rounded bg-light-surface-container-low text-light-secondary flex items-center justify-center">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu_book</span>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-gutter-xs">
+                    <span id="metric-total-pages" class="font-headline text-headline-lg text-light-on-surface tabular-nums">0</span>
+                    <span class="font-body text-body-md text-light-on-surface-variant">pages</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Total size: <span id="metric-total-size" class="font-mono text-on-surface-variant">0 B</span></p>
+            </article>
+
+            <!-- KPI 4: Last Trained -->
+            <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wider">Last Trained</span>
+                    <span class="w-8 h-8 rounded bg-warning-container text-on-warning-container flex items-center justify-center">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">schedule</span>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-gutter-sm">
+                    <span id="info-last-trained" class="font-mono text-title-md text-light-on-surface tabular-nums">-</span>
+                </div>
+                <p id="metric-index-health" class="font-body text-body-sm text-light-on-surface-variant">Awaiting status...</p>
+            </article>
+        </section>
+
+        <!-- Sync warning (only visible when library differs from the index) -->
+        <div id="sync-alert" class="hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md rounded-md border border-warning-container bg-warning-container px-gutter-md py-gutter-sm">
+                <div class="flex items-start sm:items-center gap-gutter-sm">
+                    <span class="w-9 h-9 rounded bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">sync_problem</span>
+                    </span>
                     <div>
-                        <h1 class="font-bold text-xl tracking-tight text-slate-800">Local<span class="text-blue-600">RAG</span></h1>
-                        <p class="text-[10px] text-slate-400 font-medium tracking-wider uppercase leading-none">Knowledge Engine</p>
+                        <p class="font-title text-title-md text-light-on-surface">Knowledge Base Out of Sync</p>
+                        <p class="font-body text-body-sm text-on-warning-container">Your document library changed since the last training run. Re-index to update the chatbot.</p>
                     </div>
                 </div>
-
-                <!-- Center: Interactive Pill Navigation -->
-                <div class="hidden md:flex absolute left-1/2 transform -translate-x-1/2">
-                    <div class="flex items-center bg-slate-100/50 p-1.5 rounded-full border border-slate-200/50 shadow-inner">
-                        
-                        <!-- Upload Link -->
-                        <a href="/" id="nav-upload" class="active nav-item flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-sm">
-                            <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
-                            <span>Upload & Train</span>
-                        </a>
-
-                        <!-- Chat Link -->
-                        <a href="/chat" id="nav-chat" class="nav-item flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-sm">
-                            <i class="fa-regular fa-comments text-xs"></i>
-                            <span>Chat Interface</span>
-                        </a>
-                        
-                    </div>
-                </div>
-
-                <!-- Right: Status & Actions -->
-                <div class="flex items-center gap-4">
-                    <!-- Status Badge -->
-                    <div class="hidden sm:flex flex-col items-end mr-2">
-                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">System Status</span>
-                        <div class="flex items-center gap-2 bg-slate-50 px-2 py-1 rounded border border-slate-200" id="nav-status-badge">
-                            <span class="relative flex h-2 w-2">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2 w-2 bg-slate-300" id="nav-status-dot"></span>
-                            </span>
-                            <span class="text-xs font-mono font-medium text-slate-500" id="nav-status-text">Checking...</span>
-                        </div>
-                    </div>
-                </div>
+                <button type="button" onclick="scrollToTrain()" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-warning text-on-warning font-label text-label-lg hover:brightness-110 transition shrink-0">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">bolt</span>
+                    <span>Re-index Now</span>
+                </button>
             </div>
         </div>
-    </nav>
 
-    <main class="max-w-5xl mx-auto px-6 py-8 space-y-8">
+        <!-- 12-Column Asymmetric Workspace: 8 Cols Document Library / 4 Cols Indexer & Pipeline -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
 
-        <!-- Upload Area -->
-        <section id="upload-section" class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 transition-all">
-            <div id="drop-zone" class="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center hover:border-blue-500 hover:bg-blue-50 transition-colors cursor-pointer group">
-                <input type="file" id="file-input" class="hidden" multiple accept="application/pdf">
-                <div class="mb-4">
-                    <i class="fa-solid fa-cloud-arrow-up text-4xl text-gray-300 group-hover:text-blue-500 transition-colors"></i>
-                </div>
-                <h3 class="text-lg font-semibold text-gray-700 mb-2">Drag & Drop PDFs here</h3>
-                <p class="text-gray-500 text-sm mb-4">or click to browse files</p>
-                <button onclick="document.getElementById('file-input').click()" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 transition">
-                    Browse Files
-                </button>
-            </div>
-        </section>
+            <!-- Left Primary Column: Document Library -->
+            <div class="lg:col-span-8 flex flex-col">
+                <section class="lg:h-0 lg:min-h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md flex flex-col overflow-hidden">
+                    <!-- Library Header -->
+                    <div class="shrink-0 p-gutter-lg border-b border-light-outline-variant flex flex-col gap-gutter-md">
+                        <div class="flex flex-wrap items-start justify-between gap-gutter-md">
+                            <div class="flex flex-col gap-gutter-xs">
+                                <div class="flex items-center gap-gutter-sm">
+                                    <h2 class="font-headline text-title-lg text-light-on-surface">Document Library</h2>
+                                    <span id="file-count-badge" class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm tabular-nums" role="status">0 files</span>
+                                </div>
+                                <p class="font-body text-body-sm text-light-on-surface-variant">Manage uploaded PDFs, inspect page metrics, and preview source documents.</p>
+                            </div>
 
-        <!-- Uploaded Files List -->
-        <section id="files-section" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-                <h3 class="font-semibold text-gray-700">Uploaded Documents</h3>
-                <span id="file-count-badge" class="bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded-full">0 files</span>
-            </div>
-
-            <!-- Sync Alert Bar -->
-            <div id="sync-alert" class="p-4 max-w-5xl">
-                <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-center justify-between shadow-sm animate-pulse-once">
-                    <div class="flex items-center gap-3">
-                        <div class="bg-amber-100 text-amber-600 p-2 rounded-full">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm font-bold text-gray-800">Unsaved Changes Detected</p>
-                            <p class="text-xs text-amber-700">You have modified the file list. The chatbot won't know about these changes until you re-train.</p>
-                        </div>
-                    </div>
-                    <button onclick="scrollToTrain()" class="px-4 py-2 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold rounded-lg transition uppercase tracking-wide">
-                        Update Index <i class="fa-solid fa-arrow-down ml-1"></i>
-                    </button>
-                </div>
-            </div>
-
-            <ul id="file-list" class="divide-y divide-gray-100 max-h-56 overflow-y-auto">
-                <!-- File items injected here via JS -->
-                <p class="p-4 font-medium text-gray-800 text-sm truncate text-center">No Files Found</p>
-            </ul>
-        </section>
-
-        <!-- Train / Index Section -->
-        <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            <!-- Controls -->
-            <div class="md:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-lg font-semibold text-gray-800">Knowledge Base Index</h2>
-                    <span id="index-status" class="text-xs font-mono text-gray-400">IDLE</span>
-                </div>
-
-                <div class="bg-gray-50 rounded-lg border border-gray-200 p-4 mb-6">
-                    <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Training Impact Analysis</h4>
-                    
-                    <div class="grid grid-cols-2 gap-4 mb-4">
-                        <!-- Current State -->
-                        <div class="bg-white p-3 rounded border border-gray-100">
-                            <p class="text-[10px] text-gray-400 mb-1">CURRENT INDEX</p>
-                            <p class="font-mono text-lg font-semibold text-gray-700" id="impact-current">0</p>
-                            <p class="text-xs text-gray-400">vectors</p>
+                            <div class="flex items-center gap-gutter-sm shrink-0">
+                                <button type="button" id="open-upload-modal-btn" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+                                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_upload</span>
+                                    <span>Upload PDFs</span>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Future State -->
-                        <div class="bg-white p-3 rounded border border-blue-100 relative overflow-hidden">
-                            <div class="absolute top-0 right-0 w-8 h-8 bg-blue-50 rounded-bl-full"></div>
-                            <p class="text-[10px] text-blue-500 mb-1 font-bold">ESTIMATED NEW</p>
-                            <p class="font-mono text-lg font-semibold text-blue-600" id="impact-estimated">0</p>
-                            <p class="text-xs text-blue-400">vectors (~<span id="est-chunks">3</span>/page)</p>
+                        <!-- Filter, Search & Sort Controls -->
+                        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                            <div role="group" aria-label="Filter documents by page count" class="flex flex-wrap items-center gap-gutter-xs">
+                                <button type="button" data-filter="all" class="filter-pill active px-gutter-md py-1.5 rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change">All</button>
+                                <button type="button" data-filter="large" class="filter-pill px-gutter-md py-1.5 rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change">Large (&gt;10p)</button>
+                                <button type="button" data-filter="compact" class="filter-pill px-gutter-md py-1.5 rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change">Compact (&le;10p)</button>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-gutter-sm">
+                                <div class="relative">
+                                    <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                                    <input id="file-search" type="search" placeholder="Search documents..." aria-label="Search documents" class="pl-9 pr-3 py-1.5 w-48 sm:w-56 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary">
+                                </div>
+                                <select id="file-sort" aria-label="Sort documents" class="px-3 py-1.5 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary">
+                                    <option value="name">Sort: Name (A-Z)</option>
+                                    <option value="pages">Sort: Most Pages</option>
+                                    <option value="size">Sort: Largest Size</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Warning / Mode Indicator -->
-                    <div class="flex items-start gap-3 p-3 bg-amber-50 text-amber-800 rounded text-xs border border-amber-100">
-                        <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
-                        <div>
-                            <span class="font-bold">Mode: Full Re-index.</span> 
-                            <span class="opacity-90">This action will <span class="underline">delete</span> the previous vector store and create a new one based on currently uploaded files.</span>
+                    <!-- Document rows are rendered here -->
+                    <div id="document-list" class="flex-1 overflow-y-auto min-h-0 max-h-[560px] lg:max-h-none divide-y divide-light-outline-variant">
+                        <div class="p-gutter-xl text-center font-body text-body-sm text-light-on-surface-variant">Loading documents...</div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Rail: Knowledge Base Indexer & Pipeline Configuration -->
+            <aside class="lg:col-span-4 flex flex-col gap-gutter-lg">
+
+                <!-- Knowledge Base Indexer -->
+                <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md xl:p-gutter-lg flex flex-col gap-gutter-md">
+                    <header class="flex items-start justify-between gap-gutter-sm">
+                        <div class="flex flex-col gap-gutter-xs min-w-0">
+                            <h2 class="font-headline text-title-lg text-light-on-surface">Knowledge Base Indexer</h2>
+                            <p class="font-body text-body-sm text-light-on-surface-variant">Chunk documents &amp; build the FAISS vector store</p>
+                        </div>
+                        <span id="index-status" class="shrink-0 inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm uppercase">IDLE</span>
+                    </header>
+
+                    <!-- Recessed Stat Summary -->
+                    <div class="bg-light-surface-container-low rounded p-gutter-md flex flex-col gap-gutter-sm">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-label text-label-md text-light-on-surface-variant">Current Index</span>
+                            <span id="impact-current" class="font-mono text-mono-md text-light-on-surface tabular-nums">0 vectors</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <div class="flex flex-col">
+                                <span class="font-label text-label-md text-light-on-surface-variant">Estimated New</span>
+                                <span class="font-body text-body-sm text-light-on-surface-variant">~<span id="est-chunks">3</span> chunks/page</span>
+                            </div>
+                            <span id="impact-estimated" class="font-mono text-mono-md text-light-primary tabular-nums">0</span>
+                        </div>
+                        <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                            <div class="flex flex-col min-w-0">
+                                <span class="font-label text-label-md text-light-on-surface-variant">Index Delta</span>
+                                <span class="font-body text-body-sm text-light-on-surface-variant">Full re-index mode</span>
+                            </div>
+                            <span id="impact-delta" class="shrink-0 whitespace-nowrap inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm tabular-nums">No change</span>
                         </div>
                     </div>
-                </div>
 
-                <!-- Progress Bar (Hidden by default) -->
-                <div id="progress-container" class="hidden mb-6 space-y-2">
-                    <div class="flex justify-between text-sm">
-                        <span id="progress-label" class="font-medium text-blue-600">Initializing...</span>
-                        <span id="progress-percent" class="text-gray-600">0%</span>
+                    <!-- Training progress -->
+                    <div id="progress-container" class="hidden p-gutter-sm bg-light-surface-container-low border border-light-outline-variant rounded space-y-gutter-sm">
+                        <div class="flex justify-between items-center gap-gutter-sm">
+                            <span id="progress-label" class="font-label text-label-md text-light-primary flex items-center gap-2">
+                                <span class="material-symbols-outlined text-body-lg animate-spin" aria-hidden="true">progress_activity</span>
+                                <span>Initializing...</span>
+                            </span>
+                            <span id="progress-percent" class="font-mono text-mono-sm font-semibold text-light-primary">0%</span>
+                        </div>
+                        <div class="w-full bg-light-surface-container-high rounded-full h-2 overflow-hidden">
+                            <div id="progress-bar" class="bg-light-primary h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
                     </div>
-                    <div class="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
-                        <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
-                    </div>
-                </div>
 
-                <button id="train-btn" class="w-full py-3 px-4 bg-gray-900 hover:bg-black text-white rounded-lg font-medium transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                    <i class="fa-solid fa-bolt"></i>
-                    <span>Train / Index Documents</span>
-                </button>
-            </div>
+                    <!-- Indexer Actions -->
+                    <footer class="flex flex-col gap-gutter-sm">
+                        <button id="train-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">bolt</span>
+                            <span id="train-btn-label" class="whitespace-nowrap">Train / Index Documents</span>
+                        </button>
 
-            <!-- Index Info Block -->
-            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 text-sm">
-                <h3 class="font-semibold text-gray-800 mb-4 pb-2 border-b border-gray-100">Current Index Stats</h3>
-                
-                <div class="space-y-4">
-                    <div>
-                        <div class="text-gray-400 text-xs tracking-wider mb-1">Documents</div>
-                        <div class="font-mono text-gray-700" id="info-pdf-count">0</div>
-                    </div>
-                    <div>
-                        <div class="text-gray-400 text-xs tracking-wider mb-1">Vectors Indexed</div>
-                        <div class="font-mono text-gray-700" id="info-vectors">0</div>
-                    </div>
-                    <div>
-                        <div class="text-gray-400 text-xs tracking-wider mb-1">Last Trained</div>
-                        <div class="font-mono text-gray-700" id="info-last-trained">-</div>
-                    </div>
-                    <div class="pt-2 border-t border-gray-100">
-                        <div class="text-gray-400 text-xs mb-1">Embedding Model</div>
-                        <div class="font-mono text-xs text-blue-600 truncate" id="info-model-emb">sentence-transformers/all-MiniLM-l6-v2</div>
-                    </div>
-                    <div>
-                        <div class="text-gray-400 text-xs mb-1">LLM Model</div>
-                        <div class="font-mono text-xs text-purple-600 truncate" id="info-model-llm">...</div>
-                    </div>
-                </div>
-            </div>
-        </section>
+                        <a href="/chat" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+                            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chat</span>
+                            <span class="whitespace-nowrap">Go to Chat</span>
+                        </a>
+                    </footer>
+                </section>
 
+                <!-- Pipeline Configuration -->
+                <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md xl:p-gutter-lg flex flex-col gap-gutter-md">
+                    <header class="flex items-center gap-gutter-sm">
+                        <span class="material-symbols-outlined text-title-lg text-light-primary shrink-0" aria-hidden="true">memory</span>
+                        <h2 class="font-headline text-title-lg text-light-on-surface whitespace-nowrap">Pipeline Configuration</h2>
+                    </header>
+
+                    <dl class="divide-y divide-light-outline-variant">
+                        <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                            <dt class="font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Documents Ready</dt>
+                            <dd id="info-pdf-count" class="font-mono text-mono-md text-light-on-surface tabular-nums">0</dd>
+                        </div>
+                        <div class="py-gutter-sm flex flex-col xl:flex-row xl:items-center xl:justify-between gap-1 xl:gap-gutter-sm">
+                            <dt class="font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Embedding Model</dt>
+                            <dd id="info-model-emb" class="self-start xl:self-auto px-gutter-sm py-0.5 rounded bg-light-surface-container-low text-light-primary font-mono text-mono-sm break-all" title="">...</dd>
+                        </div>
+                        <div class="py-gutter-sm flex flex-col xl:flex-row xl:items-center xl:justify-between gap-1 xl:gap-gutter-sm">
+                            <dt class="font-body text-body-md text-light-on-surface-variant whitespace-nowrap">LLM Model</dt>
+                            <dd id="info-model-llm" class="self-start xl:self-auto px-gutter-sm py-0.5 rounded bg-light-surface-container-low text-light-secondary font-mono text-mono-sm break-all" title="">...</dd>
+                        </div>
+                        <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                            <dt class="font-body text-body-md text-light-on-surface-variant whitespace-nowrap">Free Disk Space</dt>
+                            <dd id="info-free-space" class="px-gutter-sm py-0.5 rounded bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums">...</dd>
+                        </div>
+                    </dl>
+
+                    <div class="flex items-start gap-gutter-sm p-gutter-sm rounded bg-light-surface-container-low">
+                        <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant shrink-0 mt-0.5" aria-hidden="true">info</span>
+                        <p class="font-body text-body-sm text-light-on-surface-variant">Training replaces the previous FAISS index with embeddings generated from all currently listed documents.</p>
+                    </div>
+                </section>
+            </aside>
+        </div>
     </main>
 
-    <script src="/static/script.js"></script>
+    <!-- Upload modal with queue & confirm -->
+    <div id="upload-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-light-inverse-surface/45 p-4 backdrop-blur-sm">
+        <div class="bg-light-surface-container-lowest rounded-md w-full max-w-xl shadow-2xl border border-light-outline-variant overflow-hidden modal-pop">
+            <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between bg-light-surface-container-low">
+                <div class="flex items-center gap-gutter-sm">
+                    <div class="w-9 h-9 rounded bg-light-primary text-light-on-primary flex items-center justify-center">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_upload</span>
+                    </div>
+                    <div>
+                        <h3 class="font-headline text-title-md text-light-on-surface">Upload PDF Documents</h3>
+                        <p class="font-body text-body-sm text-light-on-surface-variant">Select files, review the queue, and confirm upload.</p>
+                    </div>
+                </div>
+                <button type="button" id="close-upload-modal-btn" class="nav-icon-btn" aria-label="Close upload dialog">
+                    <span class="material-symbols-outlined text-title-lg">close</span>
+                </button>
+            </div>
+
+            <div class="p-gutter-lg flex flex-col gap-gutter-md">
+                <div id="drop-zone" class="border-2 border-dashed border-light-outline-variant rounded-md p-gutter-xl text-center hover:border-light-primary hover:bg-light-surface-container-low transition-all cursor-pointer group">
+                    <input type="file" id="file-input" class="hidden" multiple accept="application/pdf">
+                    <div class="w-12 h-12 mx-auto mb-gutter-sm rounded bg-light-surface-container-low group-hover:bg-light-primary/10 text-light-on-surface-variant group-hover:text-light-primary flex items-center justify-center transition-colors">
+                        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">upload_file</span>
+                    </div>
+                    <p class="font-title text-title-md text-light-on-surface">Drag &amp; drop PDF files here</p>
+                    <p class="font-body text-body-sm text-light-on-surface-variant mt-0.5 mb-gutter-md">Only .pdf files are supported</p>
+                    <button type="button" id="browse-btn" class="px-gutter-md py-1.5 bg-light-surface-container-lowest border border-light-outline-variant rounded font-label text-label-lg text-light-on-surface hover:bg-light-surface-container-low transition">
+                        Browse Computer
+                    </button>
+                </div>
+
+                <div id="upload-queue-container" class="hidden flex flex-col gap-gutter-xs">
+                    <div class="flex items-center justify-between font-body text-body-sm">
+                        <span class="font-label text-label-md text-light-on-surface">Ready to Upload (<span id="queue-count">0</span>) · <span id="queue-total-size" class="font-mono text-light-on-surface-variant">0 B</span></span>
+                        <button type="button" id="clear-queue-btn" class="text-light-error font-label text-label-md hover:underline">Clear all</button>
+                    </div>
+                    <ul id="upload-queue-list" class="max-h-44 overflow-y-auto custom-scrollbar divide-y divide-light-outline-variant border border-light-outline-variant rounded bg-light-surface-container-low/50"></ul>
+                </div>
+            </div>
+
+            <div class="px-gutter-lg py-gutter-md border-t border-light-outline-variant bg-light-surface-container-low flex flex-wrap items-center justify-end gap-gutter-sm">
+                <div class="mr-auto font-body text-body-sm text-light-on-surface-variant inline-flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-body-lg" aria-hidden="true">hard_drive</span>
+                    <span>Free disk:</span>
+                    <span id="upload-free-space" class="font-mono text-on-surface-variant">-</span>
+                </div>
+                <button type="button" id="cancel-upload-btn" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface rounded hover:bg-light-surface-container transition">
+                    Cancel
+                </button>
+                <button type="button" id="confirm-upload-btn" disabled class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm bg-light-primary hover:bg-light-primary-container text-light-on-primary font-label text-label-lg rounded shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">check</span>
+                    <span>Confirm &amp; Upload</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reusable confirmation modal (delete, etc.) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-light-inverse-surface/45 p-4 backdrop-blur-sm">
+        <div class="bg-light-surface-container-lowest rounded-md w-full max-w-md shadow-2xl border border-light-outline-variant overflow-hidden modal-pop">
+            <div class="p-gutter-lg">
+                <div class="flex items-start gap-gutter-md">
+                    <div id="confirm-icon-wrap" class="w-10 h-10 rounded bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
+                        <span id="confirm-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">delete</span>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="confirm-title" class="font-headline text-title-lg text-light-on-surface">Confirm Action</h3>
+                        <p id="confirm-message" class="font-body text-body-sm text-light-on-surface-variant mt-1 leading-relaxed">Are you sure you want to proceed?</p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-gutter-lg py-gutter-sm bg-light-surface-container-low border-t border-light-outline-variant flex justify-end gap-gutter-sm">
+                <button type="button" id="confirm-cancel-btn" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface rounded hover:bg-light-surface-container transition">
+                    Cancel
+                </button>
+                <button type="button" id="confirm-ok-btn" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-error bg-light-error hover:brightness-110 rounded shadow-sm transition">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script src="/static/navbar.js?v=4"></script>
+    <script src="/static/script.js?v=7"></script>
 </body>
 </html>

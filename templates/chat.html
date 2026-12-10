@@ -3,224 +3,318 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Local RAG - Chat</title>
-    <link rel="stylesheet" href="/static/style.css">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Marked for Markdown parsing -->
+    <title>VaultRAG — Chat</title>
+    {% include "partials/theme.html" %}
+    <link rel="stylesheet" href="/static/style.css?v=7">
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <style>
-        .scrollbar-hide::-webkit-scrollbar { display: none; }
-        /* Markdown Styles */
-        .prose ul { list-style-type: disc; margin-left: 1.5rem; }
-        .prose ol { list-style-type: decimal; margin-left: 1.5rem; }
-        .prose p { margin-bottom: 0.5rem; }
-        .prose strong { font-weight: 600; color: #1f2937; }
-    </style>
 </head>
-<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+<body class="bg-light-surface text-light-on-surface font-body antialiased h-screen flex flex-col overflow-hidden">
 
-    <!-- Header -->
-    <nav class="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b border-slate-200 transition-all duration-300" id="main-nav">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                
-                <!-- Left: Brand / Logo -->
-                <div class="flex-shrink-0 flex items-center gap-3 cursor-default">
-                    <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-2 px-3 rounded-lg shadow-lg shadow-blue-500/30 transform hover:scale-105 transition-transform duration-200">
-                        <i class="fa-solid fa-layer-group text-lg"></i>
+    <!-- Shared application top bar -->
+    {% set active_nav = 'chat' %}
+    {% include "partials/navbar.html" %}
+
+    <!-- Chat Workspace: Left Model Parameters Sidebar + Main Conversation Area -->
+    <div class="flex flex-1 flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- Mobile Backdrop -->
+        <div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-light-inverse-surface/30 backdrop-blur-sm lg:hidden"></div>
+
+        <!-- Left Sidebar: Model Parameters -->
+        <aside id="settings-sidebar" aria-label="Model parameters" class="fixed lg:static inset-y-0 left-0 z-30 w-72 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out pt-16 lg:pt-0">
+            <div class="flex flex-col gap-gutter-lg flex-1 overflow-y-auto custom-scrollbar p-gutter-lg">
+                <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
+                    <div class="flex items-center gap-gutter-sm">
+                        <span class="material-symbols-outlined text-title-lg text-light-primary" aria-hidden="true">tune</span>
+                        <h2 class="font-label text-label-md text-light-on-surface uppercase tracking-wider">Model Parameters</h2>
                     </div>
-                    <div>
-                        <h1 class="font-bold text-xl tracking-tight text-slate-800">Local<span class="text-blue-600">RAG</span></h1>
-                        <p class="text-[10px] text-slate-400 font-medium tracking-wider uppercase leading-none">Knowledge Engine</p>
-                    </div>
-                </div>
-
-                <!-- Center: Interactive Pill Navigation -->
-                <div class="hidden md:flex absolute left-1/2 transform -translate-x-1/2">
-                    <div class="flex items-center bg-slate-100/50 p-1.5 rounded-full border border-slate-200/50 shadow-inner">
-                        
-                        <!-- Upload Link -->
-                        <a href="/" id="nav-upload" class="nav-item flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-sm">
-                            <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
-                            <span>Upload & Train</span>
-                        </a>
-
-                        <!-- Chat Link -->
-                        <a href="/chat" id="nav-chat" class="active nav-item flex items-center gap-2 px-5 py-2 rounded-full text-sm font-semibold transition-all duration-300 text-slate-500 hover:text-slate-900 hover:bg-white hover:shadow-sm">
-                            <i class="fa-regular fa-comments text-xs"></i>
-                            <span>Chat Interface</span>
-                        </a>
-                        
-                    </div>
-                </div>
-
-                <!-- Right: Status & Actions -->
-                <div class="flex items-center gap-4">
-                    <!-- Status Badge -->
-                    <div class="hidden sm:flex flex-col items-end mr-2">
-                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">System Status</span>
-                        <div class="flex items-center gap-2 bg-slate-50 px-2 py-1 rounded border border-slate-200" id="nav-status-badge">
-                            <span class="relative flex h-2 w-2">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2 w-2 bg-slate-300" id="nav-status-dot"></span>
-                            </span>
-                            <span class="text-xs font-mono font-medium text-slate-500" id="nav-status-text">Checking...</span>
-                        </div>
-                    </div>
-
-                    <!-- Chat Reset Button (Only shows on chat page via JS) -->
-                    <button id="reset-chat-btn" class="hidden group p-2 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors duration-200" title="Clear History">
-                        <i class="fa-solid fa-eraser group-hover:rotate-12 transition-transform"></i>
+                    <button id="close-sidebar-btn" type="button" class="nav-icon-btn lg:hidden" aria-label="Close model parameters">
+                        <span class="material-symbols-outlined text-title-lg">close</span>
                     </button>
                 </div>
-            </div>
-        </div>
-    </nav>
 
-    <div class="flex flex-1 overflow-hidden">
-        
-        <!-- Settings Sidebar (Left) -->
-        <aside class="w-64 bg-white border-r border-gray-200 hidden md:flex flex-col overflow-y-auto z-10">
-            <div class="p-4 border-b border-gray-100">
-                <h2 class="font-semibold text-gray-700"><i class="fa-solid fa-sliders mr-2"></i>Options</h2>
-            </div>
-            <div class="p-4 space-y-6">
-                
-                <!-- Top K -->
-                <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">Top K (Contexts)</label>
-                    <div class="flex items-center gap-2">
-                        <input type="range" id="opt-topk" min="2" max="10" value="3" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
-                        <span id="val-topk" class="text-xs font-mono w-4">3</span>
+                <!-- Behavior Preset -->
+                <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Behavior Preset</span>
+                    <div role="group" aria-label="Behavior preset" class="grid grid-cols-3 gap-1 p-1 rounded bg-light-surface-container-low border border-light-outline-variant">
+                        <button type="button" class="preset-pill py-1.5 px-2 rounded font-label text-label-md transition-colors duration-state-change ease-state-change" data-temp="0.1" data-topk="4">Precise</button>
+                        <button type="button" class="preset-pill active py-1.5 px-2 rounded font-label text-label-md transition-colors duration-state-change ease-state-change" data-temp="0.7" data-topk="3">Balanced</button>
+                        <button type="button" class="preset-pill py-1.5 px-2 rounded font-label text-label-md transition-colors duration-state-change ease-state-change" data-temp="0.9" data-topk="6">Deep</button>
                     </div>
                 </div>
 
-                <!-- Max Tokens -->
-                <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">Max Tokens</label>
-                    <select id="opt-tokens" class="w-full text-sm border-gray-300 border rounded p-1.5 bg-gray-50 focus:ring-blue-500 focus:border-blue-500">
-                        <option value="256">256</option>
-                        <option value="512" selected>512</option>
-                        <option value="1024">1024</option>
-                        <option value="2048">2048</option>
+                <!-- Top K Chunks -->
+                <div class="flex flex-col gap-gutter-xs">
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                        <label for="opt-topk" class="font-label text-label-lg text-light-on-surface">Top K Chunks</label>
+                        <span id="val-topk" class="px-gutter-sm py-0.5 rounded bg-light-surface-container-low text-light-primary font-mono text-mono-sm tabular-nums">3</span>
+                    </div>
+                    <input id="opt-topk" type="range" min="2" max="10" value="3" class="w-full accent-light-primary cursor-pointer">
+                    <p class="font-body text-body-sm text-light-on-surface-variant">Vector chunks retrieved per query.</p>
+                </div>
+
+                <!-- Max Output Tokens -->
+                <div class="flex flex-col gap-gutter-xs">
+                    <label for="opt-tokens" class="font-label text-label-lg text-light-on-surface">Max Output Tokens</label>
+                    <select id="opt-tokens" class="w-full px-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-mono text-mono-sm focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary">
+                        <option value="256">256 tokens</option>
+                        <option value="512" selected>512 tokens</option>
+                        <option value="1024">1024 tokens</option>
+                        <option value="2048">2048 tokens</option>
                     </select>
                 </div>
 
                 <!-- Temperature -->
-                <div>
-                    <label class="block text-xs font-medium text-gray-500 mb-1">Temperature</label>
-                    <div class="flex items-center gap-2">
-                        <input type="range" id="opt-temp" min="0" max="1" step="0.1" value="0.7" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
-                        <span id="val-temp" class="text-xs font-mono w-6">0.7</span>
+                <div class="flex flex-col gap-gutter-xs">
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                        <label for="opt-temp" class="font-label text-label-lg text-light-on-surface">Temperature</label>
+                        <span id="val-temp" class="px-gutter-sm py-0.5 rounded bg-light-surface-container-low text-light-primary font-mono text-mono-sm tabular-nums">0.7</span>
+                    </div>
+                    <input id="opt-temp" type="range" min="0" max="1" step="0.1" value="0.7" class="w-full accent-light-primary cursor-pointer">
+                    <div class="flex items-center justify-between text-light-on-surface-variant">
+                        <span class="font-body text-body-sm">Factual (0.0)</span>
+                        <span class="font-body text-body-sm">Creative (1.0)</span>
                     </div>
                 </div>
 
-                <!-- Show Raw -->
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-medium text-gray-500">Show Raw Chunks</span>
-                    <label class="relative inline-flex items-center cursor-pointer">
+                <!-- Auto-expand Chunks -->
+                <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+                    <div class="flex flex-col">
+                        <label for="opt-raw" class="font-label text-label-lg text-light-on-surface">Auto-expand Chunks</label>
+                        <span class="font-body text-body-sm text-light-on-surface-variant">Show inline vectors under replies</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
                         <input type="checkbox" id="opt-raw" class="sr-only peer">
-                        <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                        <div class="w-9 h-5 bg-light-surface-container-high rounded-full peer peer-checked:bg-light-primary peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-light-primary/40 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-light-outline-variant after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full peer-checked:after:border-white"></div>
                     </label>
                 </div>
+            </div>
 
-                <div class="pt-6 border-t border-gray-100">
-                    <p class="text-[10px] text-gray-400 leading-relaxed">
-                        Adjust retrieval parameters to fine-tune specific vs creative answers.
-                    </p>
+            <!-- Knowledge Index Summary Box -->
+            <div class="p-gutter-lg border-t border-light-outline-variant">
+                <div class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                        <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Knowledge Index</span>
+                        <a href="/" class="font-label text-label-md text-light-primary hover:underline">Manage</a>
+                    </div>
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                        <span class="font-body text-body-sm text-light-on-surface-variant">Vectors:</span>
+                        <span id="sidebar-vectors-count" class="font-mono text-mono-md text-light-on-surface tabular-nums">-</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                        <span class="font-body text-body-sm text-light-on-surface-variant">Updated:</span>
+                        <span id="index-freshness" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">Checking...</span>
+                    </div>
                 </div>
             </div>
         </aside>
 
         <!-- Main Chat Area -->
-        <main class="flex-1 flex flex-col bg-gray-50 relative">
-            
-            <!-- Messages Container -->
-            <div id="chat-container" class="flex-1 overflow-y-auto p-4 md:p-8 space-y-6 scroll-smooth">
-                
-                <!-- Welcome Message -->
-                <div class="flex gap-4 max-w-3xl mx-auto">
-                    <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white flex-shrink-0">
-                        <i class="fa-solid fa-robot"></i>
-                    </div>
-                    <div class="bg-white border border-gray-200 rounded-2xl rounded-tl-none p-4 shadow-sm text-sm text-gray-800">
-                        <p>Hello! I've indexed your PDF documents. Ask me anything about them.</p>
-                    </div>
-                </div>
+        <main class="flex-1 flex flex-col min-w-0 bg-light-surface">
 
-                <!-- Sample User Message -->
-                <div class="flex gap-4 max-w-3xl mx-auto justify-end">
-                    <div class="bg-blue-600 text-white rounded-2xl rounded-br-none p-4 shadow-sm text-sm">
-                        <p>What are the key findings from the latest report?</p>
-                    </div>
-                    <div class="w-8 h-8 rounded-full bg-gray-300 flex items-center justify-center text-gray-600 flex-shrink-0">
-                        <i class="fa-solid fa-user"></i>
-                    </div>
-                </div>
+            <!-- Conversation / Starter Stage -->
+            <div id="chat-container" class="flex-1 overflow-y-auto px-gutter-md lg:px-gutter-xl py-gutter-lg scroll-smooth">
 
-                <!-- Dynamic Messages will be injected here -->
-            
+                <!-- Welcome Card -->
+                <section id="welcome-state" class="max-w-3xl mx-auto py-gutter-lg fade-in">
+                    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-lg">
+                        <div class="flex flex-col gap-gutter-sm">
+                            <div>
+                                <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-1 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-primary font-mono text-mono-sm tabular-nums">
+                                    <span class="w-2 h-2 rounded-full bg-light-primary" aria-hidden="true"></span>
+                                    <span id="hub-kb-summary">Loading knowledge base...</span>
+                                </span>
+                            </div>
+
+                            <h1 class="font-headline text-headline-lg text-light-on-surface">
+                                Chat with your <span class="text-light-primary">Knowledge Base</span>
+                            </h1>
+                            <p class="font-body text-body-md text-light-on-surface-variant max-w-prose">
+                                Ask anything, pick a quick action below, or inspect the exact vector chunks behind every answer.
+                            </p>
+                        </div>
+
+                        <!-- 2x2 Quick Action Prompts -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                            <button type="button" class="prompt-chip text-left bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs hover:border-light-primary hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change" data-prompt="Give me an executive summary of all indexed PDFs.">
+                                <div class="flex items-center justify-between gap-gutter-sm w-full">
+                                    <span class="inline-flex items-center gap-1.5 text-light-primary font-label text-label-sm uppercase tracking-wider">
+                                        <span class="material-symbols-outlined text-body-lg" aria-hidden="true">auto_awesome</span>
+                                        <span>Summarize</span>
+                                    </span>
+                                    <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+                                </div>
+                                <span class="font-title text-title-md text-light-on-surface">Executive Summary</span>
+                                <span class="font-body text-body-sm text-light-on-surface-variant">Get a structured overview of all indexed PDFs.</span>
+                            </button>
+
+                            <button type="button" class="prompt-chip text-left bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs hover:border-light-primary hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change" data-prompt="Extract the key benchmark metrics, dates, and vector findings.">
+                                <div class="flex items-center justify-between gap-gutter-sm w-full">
+                                    <span class="inline-flex items-center gap-1.5 text-success font-label text-label-sm uppercase tracking-wider">
+                                        <span class="material-symbols-outlined text-body-lg" aria-hidden="true">analytics</span>
+                                        <span>Extract Data</span>
+                                    </span>
+                                    <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+                                </div>
+                                <span class="font-title text-title-md text-light-on-surface">Key Metrics &amp; Facts</span>
+                                <span class="font-body text-body-sm text-light-on-surface-variant">Pull out specific figures, dates, and findings.</span>
+                            </button>
+
+                            <button type="button" class="prompt-chip text-left bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs hover:border-light-primary hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change" data-prompt="List the recommended next steps and action items across the documents.">
+                                <div class="flex items-center justify-between gap-gutter-sm w-full">
+                                    <span class="inline-flex items-center gap-1.5 text-light-secondary font-label text-label-sm uppercase tracking-wider">
+                                        <span class="material-symbols-outlined text-body-lg" aria-hidden="true">checklist</span>
+                                        <span>Action Items</span>
+                                    </span>
+                                    <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+                                </div>
+                                <span class="font-title text-title-md text-light-on-surface">Recommendations</span>
+                                <span class="font-body text-body-sm text-light-on-surface-variant">Identify next steps and core conclusions.</span>
+                            </button>
+
+                            <button type="button" class="prompt-chip text-left bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-xs hover:border-light-primary hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change" data-prompt="Compare the main concepts and sections across the uploaded documents.">
+                                <div class="flex items-center justify-between gap-gutter-sm w-full">
+                                    <span class="inline-flex items-center gap-1.5 text-light-tertiary font-label text-label-sm uppercase tracking-wider">
+                                        <span class="material-symbols-outlined text-body-lg" aria-hidden="true">compare_arrows</span>
+                                        <span>Compare</span>
+                                    </span>
+                                    <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant" aria-hidden="true">arrow_forward</span>
+                                </div>
+                                <span class="font-title text-title-md text-light-on-surface">Cross-Document Analysis</span>
+                                <span class="font-body text-body-sm text-light-on-surface-variant">Find similarities and differences across files.</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Dynamic messages injected here -->
             </div>
 
-            <!-- Input Area -->
-            <div class="bg-white border-t border-gray-200 p-4">
+            <!-- Bottom Prompt Composer -->
+            <div class="border-t border-light-outline-variant bg-light-surface-container-lowest px-gutter-md lg:px-gutter-xl py-gutter-md flex-shrink-0">
                 <div class="max-w-3xl mx-auto relative">
-                    
-                    <!-- Loading / Cancel State overlay in input -->
+                    <!-- Stop Generating Pill -->
                     <div id="loading-state" class="hidden absolute -top-12 left-0 right-0 flex justify-center">
-                        <button id="cancel-btn" class="bg-white border border-gray-300 text-red-500 text-xs px-3 py-1.5 rounded-full shadow-sm hover:bg-red-50 flex items-center gap-2">
-                            <i class="fa-solid fa-stop"></i> Stop Generating
+                        <button id="cancel-btn" type="button" class="bg-light-surface-container-lowest border border-light-error-container text-light-error font-label text-label-md px-gutter-md py-1.5 rounded-full shadow-md hover:bg-light-error-container/40 flex items-center gap-2 transition">
+                            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">stop_circle</span>
+                            <span>Stop Generating</span>
                         </button>
                     </div>
 
-                    <div class="relative">
-                        <textarea 
-                            id="user-input" 
-                            rows="1" 
-                            class="w-full bg-gray-100 text-gray-800 rounded-xl pl-4 pr-12 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-hidden"
-                            placeholder="Ask a question about your documents..."
-                            style="min-height: 50px; max-height: 150px;"
-                        ></textarea>
-                        <button 
-                            id="send-btn" 
-                            class="absolute right-2 bottom-2.5 bg-blue-600 hover:bg-blue-700 text-white p-2 px-3 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            <i class="fa-solid fa-paper-plane"></i>
+                    <div class="flex items-end gap-gutter-sm bg-light-surface-container-low border border-light-outline-variant rounded-md px-gutter-md py-gutter-xs focus-within:ring-2 focus-within:ring-light-primary focus-within:border-light-primary transition-all">
+                        <textarea id="user-input" rows="1" placeholder="Ask anything about your uploaded documents..." aria-label="Ask anything about your uploaded documents" class="flex-1 bg-transparent border-0 text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:ring-0 py-1.5 resize-none overflow-y-auto custom-scrollbar" style="min-height: 28px; max-height: 160px;"></textarea>
+                        <button id="send-btn" type="button" aria-label="Send prompt" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change shrink-0 disabled:opacity-40 disabled:cursor-not-allowed" title="Send message">
+                            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_upward</span>
                         </button>
                     </div>
-                    <div class="text-center mt-2">
-                        <p class="text-[10px] text-gray-400">AI can make mistakes. Check important info.</p>
+
+                    <div class="flex flex-wrap items-center justify-between gap-gutter-sm text-light-on-surface-variant px-1 mt-gutter-xs">
+                        <span class="font-body text-body-sm">Press Enter to send · Shift+Enter for new line</span>
+                        <span class="font-mono text-mono-sm hidden sm:inline">FAISS Vector Retrieval</span>
                     </div>
                 </div>
             </div>
         </main>
     </div>
 
-    <!-- Source Modal (Hidden) -->
-    <div id="source-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
-        <div class="bg-white rounded-xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl">
-            <div class="p-4 border-b border-gray-100 flex justify-between items-center">
-                <div>
-                    <h3 class="font-bold text-gray-800" id="modal-filename">Filename.pdf</h3>
-                    <p class="text-xs text-gray-500">Page <span id="modal-page">1</span> • Score: <span id="modal-score">0.0</span></p>
+    <!-- TOP VECTORS / CHUNKS EXPLORER POPUP (Master-Detail Modal) -->
+    <div id="vectors-popup-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-light-inverse-surface/45 p-4 backdrop-blur-sm">
+        <div class="bg-light-surface-container-lowest rounded-md w-full max-w-4xl h-[80vh] flex flex-col shadow-2xl border border-light-outline-variant overflow-hidden modal-pop">
+            <!-- Modal Header -->
+            <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between bg-light-surface-container-low flex-shrink-0">
+                <div class="flex items-center gap-gutter-sm">
+                    <div class="w-9 h-9 rounded bg-light-surface-container text-light-primary flex items-center justify-center">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">hub</span>
+                    </div>
+                    <div>
+                        <h3 class="font-headline text-title-md text-light-on-surface">Top Retrieved Vectors &amp; Chunks</h3>
+                        <p class="font-body text-body-sm text-light-on-surface-variant">Select a chunk from the list to inspect its full text and source metadata.</p>
+                    </div>
                 </div>
-                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
-                    <i class="fa-solid fa-xmark text-xl"></i>
+                <button type="button" id="close-vectors-popup-btn" class="nav-icon-btn" aria-label="Close vectors dialog">
+                    <span class="material-symbols-outlined text-title-lg">close</span>
                 </button>
             </div>
-            <div class="p-6 overflow-y-auto bg-gray-50 font-serif text-gray-700 leading-relaxed whitespace-pre-wrap" id="modal-content">
-                <!-- Full chunk text goes here -->
-            </div>
-            <div class="p-4 border-t border-gray-100 bg-gray-50 rounded-b-xl flex justify-end">
-                <a id="modal-download" href="#" target="_blank" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-100 transition">
-                    <i class="fa-regular fa-file-pdf mr-2"></i> Open PDF
-                </a>
+
+            <!-- Master-Detail Body -->
+            <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+                <div id="vectors-popup-list" class="w-full md:w-80 border-b md:border-b-0 md:border-r border-light-outline-variant bg-light-surface-container-low/60 overflow-y-auto p-gutter-sm flex flex-col gap-gutter-sm max-h-52 md:max-h-none flex-shrink-0 custom-scrollbar"></div>
+
+                <div id="vectors-popup-detail" class="flex-1 overflow-y-auto p-gutter-lg bg-light-surface-container-lowest flex flex-col justify-between custom-scrollbar">
+                    <div id="vectors-detail-empty" class="h-full flex flex-col items-center justify-center text-center py-gutter-xl">
+                        <div class="w-12 h-12 rounded bg-light-surface-container-low text-light-on-surface-variant flex items-center justify-center mb-gutter-sm">
+                            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">manage_search</span>
+                        </div>
+                        <p class="font-title text-title-md text-light-on-surface">No vector chunks available</p>
+                        <p class="font-body text-body-sm text-light-on-surface-variant mt-1 max-w-xs">Ask a question in the chat to retrieve and inspect the top matching vector chunks.</p>
+                    </div>
+
+                    <div id="vectors-detail-content" class="hidden flex flex-col gap-gutter-md">
+                        <div class="flex flex-wrap items-center justify-between gap-gutter-sm pb-gutter-md border-b border-light-outline-variant">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-gutter-sm">
+                                    <span id="detail-rank" class="px-2 py-0.5 rounded bg-light-primary text-light-on-primary font-mono text-mono-sm font-semibold">#1</span>
+                                    <h4 id="detail-filename" class="font-title text-title-md text-light-on-surface truncate">Document.pdf</h4>
+                                </div>
+                                <div class="flex items-center gap-gutter-sm mt-1.5 font-body text-body-sm text-light-on-surface-variant">
+                                    <span>Page <strong id="detail-page" class="font-mono text-light-on-surface">1</strong></span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>Similarity Score: <strong id="detail-score" class="font-mono text-light-primary">0.0</strong></span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-gutter-sm">
+                                <button type="button" id="copy-chunk-btn" class="px-gutter-md py-1.5 bg-light-surface-container-low hover:bg-light-surface-container text-light-on-surface font-label text-label-md rounded transition inline-flex items-center gap-1.5">
+                                    <span class="material-symbols-outlined text-body-lg" aria-hidden="true">content_copy</span>
+                                    <span>Copy Chunk</span>
+                                </button>
+                                <a id="detail-open-pdf" href="#" target="_blank" class="px-gutter-md py-1.5 bg-light-primary hover:bg-light-primary-container text-light-on-primary font-label text-label-md rounded transition shadow-sm inline-flex items-center gap-1.5">
+                                    <span class="material-symbols-outlined text-body-lg" aria-hidden="true">picture_as_pdf</span>
+                                    <span>Open PDF</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div>
+                            <p class="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant mb-gutter-sm">Chunk Content</p>
+                            <div id="detail-text" class="bg-light-surface-container-low border border-light-outline-variant rounded p-gutter-md font-mono text-mono-sm text-light-on-surface leading-relaxed whitespace-pre-wrap"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <script src="/static/chat.js"></script>
+    <!-- Reusable confirmation modal (reset chat, etc.) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-light-inverse-surface/45 p-4 backdrop-blur-sm">
+        <div class="bg-light-surface-container-lowest rounded-md w-full max-w-md shadow-2xl border border-light-outline-variant overflow-hidden modal-pop">
+            <div class="p-gutter-lg">
+                <div class="flex items-start gap-gutter-md">
+                    <div class="w-10 h-10 rounded bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">restart_alt</span>
+                    </div>
+                    <div>
+                        <h3 id="confirm-title" class="font-headline text-title-lg text-light-on-surface">Clear Chat History?</h3>
+                        <p id="confirm-message" class="font-body text-body-sm text-light-on-surface-variant mt-1 leading-relaxed">This will clear the current conversation and reset your chat session.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-gutter-lg py-gutter-sm bg-light-surface-container-low border-t border-light-outline-variant flex justify-end gap-gutter-sm">
+                <button type="button" id="confirm-cancel-btn" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface rounded hover:bg-light-surface-container transition">
+                    Cancel
+                </button>
+                <button type="button" id="confirm-ok-btn" class="px-gutter-md py-gutter-sm font-label text-label-lg text-light-on-error bg-light-error hover:brightness-110 rounded shadow-sm transition">
+                    Clear Chat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script src="/static/navbar.js?v=4"></script>
+    <script src="/static/chat.js?v=6"></script>
 </body>
 </html>
