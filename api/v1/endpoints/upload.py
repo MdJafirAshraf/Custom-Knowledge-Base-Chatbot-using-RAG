@@ -2,7 +2,7 @@ import os
 import configparser
 import shutil
 import threading
-from fastapi import APIRouter, File, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Request, UploadFile
 from fastapi.exceptions import HTTPException
 from fastapi.responses import FileResponse
 
@@ -139,7 +139,12 @@ async def view_file(filename: str):
 
 # --- Training Endpoints ---
 @router.post('/train')
-async def start_training(request: Request):
+async def start_training(request: Request, background_tasks: BackgroundTasks):
+    
+    data_preparation = getattr(request.app.state, "data_preparation", None)
+    if data_preparation is None:
+        raise HTTPException(status_code=500, detail="Data preparation not initialized")
+    
     if training_state["is_training"]:
         return {"message": "Training already in progress"}
 
@@ -159,12 +164,7 @@ async def start_training(request: Request):
     })
 
     # Run in background thread so we don't block the UI
-    thread = threading.Thread(
-        target=background_training_task,
-        args=(request.app, config, training_state, UPLOAD_DIR)
-    )
-    thread.daemon = True
-    thread.start()
+    background_tasks.add_task(background_training_task, data_preparation, config, training_state, UPLOAD_DIR)
 
     return {"message": "Training started"}
 

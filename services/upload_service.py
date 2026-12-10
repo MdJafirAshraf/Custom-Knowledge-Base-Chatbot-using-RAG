@@ -1,8 +1,8 @@
-import datetime
 import os
 import time
-
+import datetime
 from PyPDF2 import PdfReader
+from data_pipeline.prepare_data import DataPreparation
 
 
 def get_pdf_page_count(filepath):
@@ -19,7 +19,7 @@ def format_size(size):
         size /= 1024
     return f"{size:.2f} TB"
 
-def background_training_task(app, config, training_state, UPLOAD_DIR):
+def background_training_task(data_preparation: DataPreparation, config, training_state: dict, UPLOAD_DIR: str):
     """
     Long-running RAG indexing process in a separate thread.
 
@@ -41,7 +41,6 @@ def background_training_task(app, config, training_state, UPLOAD_DIR):
         if not pdf_files:
             raise ValueError("No PDF files found to index.")
 
-        data_preparation = app.state.data_preparation
         time.sleep(0.2)
 
         training_state.update({"stage": "Preparing data...", "progress": 30})
