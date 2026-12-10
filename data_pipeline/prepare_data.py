@@ -1,4 +1,5 @@
 import os
+import configparser
 from langchain_community.vectorstores import FAISS
 from langchain.chains import RetrievalQA
 from langchain_core.documents import Document
@@ -14,6 +15,12 @@ class DataPreparation:
     # Initialize embeddings
     def __init__(self):
         self.GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+        self.app_config = configparser.ConfigParser()
+        self.app_config.read("config.cfg")
+        self.llm_model = os.getenv(
+            "GROQ_MODEL",
+            self.app_config.get("models", "llm_model", fallback="openai/gpt-oss-20b")
+        )
         self.embeddings = HuggingFaceEmbeddings(
             model_name="BAAI/bge-small-en-v1.5",
             model_kwargs={"device": "cpu"},
@@ -61,8 +68,15 @@ class DataPreparation:
         return documents
             
     # Chunk text
-    def chunk_text(self, data, chunk_size=1000, chunk_overlap=300):
-        text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+    def chunk_text(self, data, chunk_size=600, chunk_overlap=100):
+        text_splitter = RecursiveCharacterTextSplitter.from_tiktoken_encoder(
+            encoding_name="cl100k_base",
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+            separators=["\n\n", "\n", " ", ""],
+            add_start_index=True
+        )
+
         chunks = text_splitter.split_documents(data)
         return chunks
 
@@ -81,18 +95,55 @@ class DataPreparation:
         print(db.index.ntotal, "documents loaded from the vector store")
         return db
 
+    # Return readable chunks currently stored in the index (used by the chunks inspector)
+    def get_indexed_chunks(self, limit=30):
+        if not hasattr(self, 'vectorstore'):
+            return []
+
+        docstore = getattr(self.vectorstore, 'docstore', None)
+        raw_docs = getattr(docstore, '_dict', {}) if docstore is not None else {}
+
+        chunks = []
+        for doc in list(raw_docs.values())[:max(0, limit)]:
+            meta = getattr(doc, 'metadata', {}) or {}
+            text = getattr(doc, 'page_content', '') or ''
+            source_path = meta.get('source') or meta.get('filename') or 'unknown'
+            chunks.append({
+                'file': os.path.basename(source_path),
+                'page': int(meta.get('page', 0)) + 1 if str(meta.get('page', '')).isdigit() else meta.get('page', 1),
+                'score': None,
+                'text': text[:1000]
+            })
+        return chunks
+
     # Answer query using the RetrievalQA chain
     def answer_query(self, query, top_k=4, max_tokens=256, temperature=0.3):
         if not hasattr(self, 'vectorstore'):
             raise ValueError("Vector store is not initialized. Please ensure the vector store is loaded.")
-        
+
+        # Compute similarity scores separately so the UI can show how close each chunk is.
+        score_map = {}
+        try:
+            scored_docs = self.vectorstore.similarity_search_with_score(query, k=top_k, fetch_k=20)
+            for doc, distance in scored_docs:
+                # FAISS returns L2 distance. Normalize to a friendlier 0..1 similarity.
+                similarity = max(0.0, min(1.0, 1.0 - (float(distance) / 2.0)))
+                score_map[doc.page_content] = round(similarity, 3)
+        except Exception as exc:
+            print(f"Could not compute similarity scores: {exc}")
+
+        llm_kwargs = {}
+        if "gpt-oss" in self.llm_model.lower():
+            llm_kwargs["reasoning_effort"] = os.getenv("GROQ_REASONING_EFFORT", "low")
+
         llm = ChatGroq(
-            model="llama-3.1-8b-instant",
-            temperature=0.3,
-            max_tokens=256,
-            api_key=self.GROQ_API_KEY
+            model=self.llm_model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            api_key=self.GROQ_API_KEY,
+            model_kwargs=llm_kwargs or None
         )
-        
+
         retriever = self.vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": top_k,"fetch_k": 20})
         qa_chain = RetrievalQA.from_chain_type(
             llm=llm,
@@ -100,11 +151,15 @@ class DataPreparation:
             retriever=retriever,
             return_source_documents=True
         )
-        
+
         result = qa_chain({"query": query})
         answer = result.get("result", "")
         src_docs = result.get("source_documents", [])
-        print(f"Query: {query}\nAnswer: {answer}\nRetrieved {len(src_docs)} source documents.")
+        print(f"Retrieved {len(src_docs)} source documents.")
+
+        if not (answer or "").strip():
+            answer = ("I could not generate an answer from the retrieved chunks. "
+                      "Try increasing Max Output Tokens or rephrasing your question.")
 
         # Normalize source documents (handle both Document objects and plain dicts)
         sources = []
@@ -117,10 +172,12 @@ class DataPreparation:
                 text = getattr(doc, 'page_content', '') or ''
 
             source_path = meta.get('source') or meta.get('filename') or 'unknown'
+            page = meta.get('page', 0)
+            page = int(page) + 1 if str(page).isdigit() else page
             sources.append({
                 'file': os.path.basename(source_path),
-                'page': meta.get('page', 1),
-                'score': meta.get('score', 0),
+                'page': page,
+                'score': score_map.get(text, meta.get('score', 0)),
                 'text': text[:1000]
             })
 
