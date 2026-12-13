@@ -1,8 +1,9 @@
 import os
+import uuid
 import configparser
-from langchain_community.vectorstores import FAISS
 from langchain.chains import RetrievalQA
 from langchain_core.documents import Document
+from langchain_community.vectorstores import FAISS
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_groq import ChatGroq
@@ -48,22 +49,31 @@ class DataPreparation:
         if os.path.exists(directory_path):
             for filename in os.listdir(directory_path):
                 if filename.endswith(file_extension):
+                    document_id = str(uuid.uuid4())
+
                     if file_extension == ".txt":
+                        from langchain_community.document_loaders import TextLoader
                         file_path = os.path.join(directory_path, filename)
-                        with open(file_path, 'r', encoding='utf-8') as file:
-                            content = file.read()
-                            doc = Document(
-                                page_content=content, 
-                                metadata={"source": file_path, "filename": filename}
-                            )
-                            documents.append(doc)
+                        loader = TextLoader(file_path)
 
                     elif file_extension == ".pdf":
                         from langchain_community.document_loaders import PyPDFLoader
                         file_path = os.path.join(directory_path, filename)
                         loader = PyPDFLoader(file_path)
-                        pdf_docs = loader.load()
-                        documents.extend(pdf_docs)
+
+                    else:
+                        raise ValueError("Unsupported file format")
+
+                    loaded_docs = loader.load()
+                    for doc in loaded_docs:
+                        doc.metadata.update({
+                            "document_id": document_id,
+                            "filename": filename,
+                            "file_type": file_extension,
+                        })
+                    documents.extend(loaded_docs)
+        else:
+            print(f"Directory {directory_path} does not exist.")
 
         return documents
             
@@ -78,12 +88,29 @@ class DataPreparation:
         )
 
         chunks = text_splitter.split_documents(data)
+        
+        counters = {}
+        for chunk in chunks:
+            document_id = chunk.metadata["document_id"]
+            index = counters.get(document_id, 0)
+            chunk.metadata.update({
+                "chunk_id": str(uuid.uuid4()),
+                "chunk_index": index
+            })
+
+            counters[document_id] = index + 1
+
         return chunks
 
     # Embed documents and save to FAISS vector store
-    def embedding_documents(self, docs, embeddings=None):
+    def embedding_documents(self, chunks, embeddings=None):
+        chunk_ids = [
+            chunk.metadata["chunk_id"]
+            for chunk in chunks
+        ]
+        
         use_embeddings = embeddings if embeddings is not None else self.embeddings
-        db = FAISS.from_documents(docs, use_embeddings)
+        db = FAISS.from_documents(documents=chunks, embedding=use_embeddings, ids=chunk_ids)
         db.save_local("vectorstore/faiss_vectorstore")
         print(db.index.ntotal, "documents loaded from the vector store")
         return db.index.ntotal
