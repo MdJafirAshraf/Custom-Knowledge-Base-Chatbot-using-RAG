@@ -6,6 +6,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from data_pipeline.prepare_data import DataPreparation
 from api.v1.router import api_router
+from database import SessionLocal, init_db
+from services.db_service import reset_interrupted_training, sync_documents_from_disk
+from settings import settings
 
 # Windows consoles default to cp1252, which crashes on model output containing
 # characters such as non-breaking hyphens. Force UTF-8 for stdout/stderr.
@@ -19,6 +22,15 @@ for _stream in (sys.stdout, sys.stderr):
 # --- Data Preparation and Embeddings Setup ---
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Initialize the SQLite schema and reconcile stored files/training state
+    init_db()
+    with SessionLocal() as db:
+        state = reset_interrupted_training(db)
+        sync_documents_from_disk(
+            db, default_indexed=state.last_trained_at is not None
+        )
+    print(f"[OK] SQLite ready at {settings.database_url}")
+
     # Initialize data preparation and embeddings on startup
     app.state.data_preparation = DataPreparation()
     print("[OK] Embeddings initialized and ready")
