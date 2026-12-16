@@ -91,7 +91,7 @@ class DataPreparation:
         
         counters = {}
         for chunk in chunks:
-            document_id = chunk.metadata["document_id"]
+            document_id = chunk.metadata.get("document_id")
             index = counters.get(document_id, 0)
             chunk.metadata.update({
                 "chunk_id": str(uuid.uuid4()),
@@ -104,15 +104,21 @@ class DataPreparation:
 
     # Embed documents and save to FAISS vector store
     def embedding_documents(self, chunks, embeddings=None):
+        use_embeddings = embeddings or self.embeddings
+        index_path = "vectorstore/faiss_vectorstore"
+
         chunk_ids = [
             chunk.metadata["chunk_id"]
             for chunk in chunks
         ]
-        
-        use_embeddings = embeddings if embeddings is not None else self.embeddings
-        db = FAISS.from_documents(documents=chunks, embedding=use_embeddings, ids=chunk_ids)
-        db.save_local("vectorstore/faiss_vectorstore")
-        print(db.index.ntotal, "documents loaded from the vector store")
+
+        if os.path.exists(os.path.join(index_path, "index.faiss")):
+            db = FAISS.load_local(index_path, use_embeddings, allow_dangerous_deserialization=True)
+            db.add_documents(documents=chunks, ids=chunk_ids)
+        else:
+            db = FAISS.from_documents(documents=chunks, embedding=use_embeddings, ids=chunk_ids)
+
+        db.save_local(index_path)
         return db.index.ntotal
 
     # Load embeddings from FAISS vector store

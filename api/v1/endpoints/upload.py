@@ -2,7 +2,7 @@ import os
 import shutil
 
 from celery.result import AsyncResult
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.exceptions import HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
@@ -18,7 +18,6 @@ from services.db_service import (
     upsert_document,
 )
 from services.file_utils import format_size, get_pdf_page_count
-from services.upload_service import background_training_task
 from settings import settings
 from worker.celery_app import celery_app
 from worker.tasks import process_document
@@ -54,10 +53,7 @@ def api_status(db: Session = Depends(get_db)):
 
 
 @router.post("")
-async def upload_files(
-    files: list[UploadFile] = File(...),
-    db: Session = Depends(get_db),
-):
+async def upload_files(files: list[UploadFile] = File(...), db: Session = Depends(get_db)):
     uploaded_details = []
 
     for file in files:
@@ -162,11 +158,7 @@ def view_file(filename: str):
 
 # --- Training Endpoints ---
 @router.post("/train")
-def start_training(
-    request: Request,
-    background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db),
-):
+def start_training(request: Request, db: Session = Depends(get_db)):
     data_preparation = getattr(request.app.state, "data_preparation", None)
     if data_preparation is None:
         raise HTTPException(status_code=500, detail="Data preparation not initialized")
